@@ -1,0 +1,24 @@
+﻿<MudDialog>
+    <DialogContent>
+        <MudText>Desea eliminar este registro?</MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Eliminar" Color="Color.Error" Variant="Variant.Filled">Si eliminar</MudButton>
+        <MudButton OnClick="Cancelar" >Cancelar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code{
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog{ get; set; }
+
+    private void Eliminar()
+    {
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+
+    private void Cancelar()
+    {
+        MudDialog.Cancel();
+    }
+}

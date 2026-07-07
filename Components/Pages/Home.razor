@@ -1,0 +1,308 @@
+﻿@page "/"
+@rendermode InteractiveServer
+
+<h3>Tic Tac Toe vs IA</h3>
+
+@if (!string.IsNullOrEmpty(mensaje))
+{
+    <div class="alert alert-info">
+        <h4>@mensaje</h4>
+
+        <button class="btn btn-primary"
+                @onclick="Reiniciar">
+            Nueva partida
+        </button>
+    </div>
+}
+
+<p>Tu eres X</p>
+
+<div class="board">
+
+    @for (int i = 0; i < 9; i++)
+    {
+        var idx = i;
+
+       <button class="cell @GetClass(idx)"
+                @onclick="() => MakeMove(idx)"
+                disabled="@EstaDeshabilitado(idx)">
+
+            <span>@board[idx]</span>
+
+        </button>
+    }
+
+</div>
+
+@code {
+
+    private string[] board = new string[9];
+
+    private bool juegoTerminado;
+
+    private string mensaje = "";
+
+    private bool turnoIA = false;
+
+    protected override void OnInitialized()
+    {
+        Reiniciar();
+    }
+
+    private void Reiniciar()
+    {
+        for (int i = 0; i < 9; i++)
+        {
+            board[i] = "";
+        }
+
+        juegoTerminado = false;
+        mensaje = "";
+        turnoIA = false;
+    }
+
+    private bool EstaDeshabilitado(int i)
+    {
+        return !string.IsNullOrEmpty(board[i])
+               || juegoTerminado
+               || turnoIA;
+    }
+
+    private async Task MakeMove(int index)
+    {
+        Console.WriteLine($"CLICK en celda: {index}");
+
+        if (EstaDeshabilitado(index))
+        {
+            Console.WriteLine("La celda está deshabilitada");
+            return;
+        }
+
+        Console.WriteLine("Movimiento del jugador X");
+
+        // Jugador
+        board[index] = "X";
+
+        Console.WriteLine($"Tablero actualizado en posición {index}");
+
+        StateHasChanged();
+
+        if (EvaluarEstado())
+        {
+            Console.WriteLine("Juego terminado después del turno del jugador");
+            return;
+        }
+
+        turnoIA = true;
+
+        Console.WriteLine("Turno de la IA");
+
+        await Task.Delay(300);
+
+        EjecutarIA();
+
+        Console.WriteLine("IA ejecutada");
+
+        turnoIA = false;
+
+        EvaluarEstado();
+    }
+
+    private bool EvaluarEstado()
+    {
+        if (VerificarGanador("X"))
+        {
+            mensaje = "¡Ganaste!";
+            juegoTerminado = true;
+            return true;
+        }
+
+        if (VerificarGanador("O"))
+        {
+            mensaje = "La IA ganó";
+            juegoTerminado = true;
+            return true;
+        }
+
+        if (board.All(x => !string.IsNullOrEmpty(x)))
+        {
+            mensaje = "Empate";
+            juegoTerminado = true;
+            return true;
+        }
+
+        return false;
+    }
+
+    private void EjecutarIA()
+{
+    Console.WriteLine("La IA está calculando...");
+
+    int mejor = int.MinValue;
+    int movimiento = -1;
+
+    for (int i = 0; i < 9; i++)
+    {
+        if (board[i] == "")
+        {
+            board[i] = "O";
+
+            int score = Minimax(false);
+
+            board[i] = "";
+
+            Console.WriteLine($"Movimiento IA {i} -> score {score}");
+
+            if (score > mejor)
+            {
+                mejor = score;
+                movimiento = i;
+            }
+        }
+    }
+
+    if (movimiento != -1)
+    {
+        Console.WriteLine($"IA juega en {movimiento}");
+
+        board[movimiento] = "O";
+    }
+}
+
+    private int Minimax(bool maximizando)
+    {
+        if (VerificarGanador("O"))
+            return 1;
+
+        if (VerificarGanador("X"))
+            return -1;
+
+        if (board.All(x => x != ""))
+            return 0;
+
+        if (maximizando)
+        {
+            int mejor = int.MinValue;
+
+            for (int i = 0; i < 9; i++)
+            {
+                if (board[i] == "")
+                {
+                    board[i] = "O";
+
+                    mejor = Math.Max(mejor, Minimax(false));
+
+                    board[i] = "";
+                }
+            }
+
+            return mejor;
+        }
+        else
+        {
+            int mejor = int.MaxValue;
+
+            for (int i = 0; i < 9; i++)
+            {
+                if (board[i] == "")
+                {
+                    board[i] = "X";
+
+                    mejor = Math.Min(mejor, Minimax(true));
+
+                    board[i] = "";
+                }
+            }
+
+            return mejor;
+        }
+    }
+
+    private bool VerificarGanador(string p)
+    {
+        int[,] w =
+        {
+            {0,1,2},
+            {3,4,5},
+            {6,7,8},
+            {0,3,6},
+            {1,4,7},
+            {2,5,8},
+            {0,4,8},
+            {2,4,6}
+        };
+
+        for (int i = 0; i < 8; i++)
+        {
+            if (board[w[i,0]] == p &&
+                board[w[i,1]] == p &&
+                board[w[i,2]] == p)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private string GetClass(int i)
+    {
+        return board[i] switch
+        {
+            "X" => "x-player",
+            "O" => "o-player",
+            _ => ""
+        };
+    }
+}
+
+<style>
+
+.board{
+    display:grid;
+    grid-template-columns:repeat(3,80px);
+    gap:8px;
+    width:max-content;
+    z-index:9999;
+    position:relative;
+
+}
+
+
+.cell:hover:not(:disabled){
+    background:#f0f0f0;
+}
+
+.x-player{
+    color:#e74c3c;
+}
+
+.o-player{
+    color:#3498db;
+}
+
+
+.cell{
+    width:80px;
+    height:80px;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    font-size:2.5rem;
+    font-weight:bold;
+
+    border:2px solid #333;
+    background:white;
+
+    color:black;
+
+    cursor:pointer;
+    pointer-events:auto !important;
+}
+
+.cell span{
+    line-height:1;
+}
+</style>

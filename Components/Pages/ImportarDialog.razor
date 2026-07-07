@@ -1,0 +1,81 @@
+﻿@using BlazorApp.Services
+@using BlazorApp.ViewModels
+@inject EmpleadosService empleadosService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+
+
+<MudDialog>
+    <DialogContent>
+        <MudDataGrid Filterable="false" Items="@empleados" SortMode="@SortMode.None">
+            <Columns>
+                <PropertyColumn Property="x => x.EmpleadoID"
+                                Title="NumeroEmpleado"
+                                Sortable="false"
+                                Filterable="false" />
+
+                <PropertyColumn Property="x => x.NombreCompleto" />
+                <PropertyColumn Property="x => x.Departamento" />
+                <PropertyColumn Property="x => x.FechaNacimiento" Format="dd-MM-yyyy" />
+                <PropertyColumn Property="x => x.Edad" />
+                <PropertyColumn Property="x => x.Telefono" />
+                    <TemplateColumn CellClass="d-flex justify-end">
+                        <CellTemplate>
+                            <MudButton Size="@Size.Small"
+                                       Variant="@Variant.Filled"
+                                       OnClick="@(() => RemoveEmpleado(context))"
+                                       StartIcon="@Icons.Material.Filled.Delete"
+                                       Color="Color.Error">
+                                Eliminar
+                            </MudButton>
+                        </CellTemplate>
+                    </TemplateColumn>
+            </Columns>
+            <PagerContent>
+                <MudDataGridPager T="EmpleadosViewModel" />
+            </PagerContent>
+        </MudDataGrid>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Importar" Color="Color.Primary" Variant="@Variant.Filled">Importar</MudButton>
+        <MudButton OnClick="Cancelar">Cancelar</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter]
+    public List<EmpleadosViewModel> empleados { get; set; } = new List<EmpleadosViewModel>();
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; }
+
+    private async Task Importar()
+    {
+        var result = await empleadosService.ImportarEmpleados(empleados);
+        if (result)
+        {
+            Snackbar.Add("Importacion masiva realizada", Severity.Success);
+            MudDialog.Close();
+        }
+        else
+        {
+            Snackbar.Add("No se realizo la importacion masiva", Severity.Error);
+            return;
+        }
+
+    }
+
+    private void Cancelar()
+    {
+        MudDialog.Cancel();
+    }
+
+
+    private async Task RemoveEmpleado(CellContext<EmpleadosViewModel> empleado)
+    {
+        empleados.Remove(empleado.Item);
+        StateHasChanged();
+    }
+
+}

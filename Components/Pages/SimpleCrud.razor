@@ -1,0 +1,476 @@
+﻿@page "/simplecrud"
+@using System.Threading
+@using BlazorApp.Services
+@using BlazorApp.ViewModels
+@using ClosedXML.Excel;
+
+@inject EmpleadosService empleadosService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+
+
+@rendermode InteractiveServer
+
+<h3>SimpleCrud</h3>
+
+<MudDataGrid T="EmpleadosViewModel"
+             Items="@Elements"
+             MultiSelection="true"
+             SortMode="SortMode.Multiple"
+             Filterable="true"
+             QuickFilter="@_quickFilter"
+             Hideable="true"
+             RowClick="@RowClicked"
+             RowContextMenuClick="RowRightClicked"
+             SelectedItemsChanged="@SelectedItemsChanged">
+
+
+    <ToolBarContent>
+
+        <MudText Typo="Typo.h6" Class="me-2">
+            Empleados manager
+        </MudText>
+
+        <MudButton Class="me-2 "
+                   @onclick="CrearNuevoEmpleado"
+                   StartIcon="@Icons.Material.Filled.Person"
+                   Variant="Variant.Filled"
+                   Color="Color.Primary">
+            Crear nuevo empleado
+        </MudButton>
+        <MudSpacer />
+        <MudFileUpload T="IBrowserFile"
+                       @ref="excelUpload"
+                       FilesChanged="UploadFile"
+                       Accept=".xlsx, .xls">
+            <ButtonTemplate>
+                <MudButton 
+                    Disabled="@import"
+                    HtmlTag="label"
+                           Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.CloudUpload">
+                    
+                    @if (import)
+                    {
+                        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true"></MudProgressCircular>
+                        <MudText Class="ms-2">Procesando</MudText>
+                    }
+                    else
+                    {
+                        <MudText>
+                            Cargar Archivo Excel
+                        </MudText>
+                    }
+                </MudButton>
+            </ButtonTemplate>
+        </MudFileUpload>
+        <MudSpacer />
+        <MudButton Disabled="@export" OnClick="Exportar" Variant="Variant.Filled" Color="Color.Warning" StartIcon="@Icons.Custom.FileFormats.FileExcel">Exportar
+            @if (export)
+            {
+                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true"></MudProgressCircular>
+                <MudText Class="ms-2">Procesando</MudText>
+            }
+            else
+            {
+                <MudText>
+                    Exportar excel
+                </MudText>
+            }
+        </MudButton>
+        <MudSpacer />
+
+        <MudTextField @bind-Value="_searchString"
+                      Placeholder="Search"
+                      Adornment="Adornment.Start"
+                      Immediate="true"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      IconSize="Size.Medium"
+                      Class="mt-0">
+        </MudTextField>
+
+        
+    </ToolBarContent>
+
+    <Columns>
+
+        <SelectColumn T="EmpleadosViewModel" />
+
+        <PropertyColumn Property="x => x.EmpleadoID"
+                        Title="NumeroEmpleado"
+                        Sortable="false"
+                        Filterable="false" />
+
+        <PropertyColumn Property="x => x.NombreCompleto" />
+
+        <PropertyColumn Property="x => x.Edad" />
+
+        <PropertyColumn Property="x => x.Telefono" />
+
+        <PropertyColumn Property="x => x.Departamento" />
+
+        <PropertyColumn Property="x => x.FechaNacimiento"
+                        Format="dd-MM-yyyy" />
+
+        <TemplateColumn CellClass="d-flex justify-end">
+
+            <CellTemplate>
+                <MudStack Row>
+                    <MudButton Class="me-2"
+                               Size="@Size.Small"
+                               Variant="Variant.Filled"
+                               StartIcon="@Icons.Material.Filled.Edit"
+                               Color="@Color.Warning"
+                               OnClick="@(() => UpdateEmpleado(context))">
+
+                        Modificar
+
+                    </MudButton>
+
+                    <MudButton Class="me-2"
+                               Size="@Size.Small"
+                               Variant="Variant.Filled"
+                               StartIcon="@Icons.Material.Filled.Delete"
+                               Color="@Color.Error"
+                               OnClick="@(() => DeleteEmpleado(context))">
+
+                        Eliminar
+
+                    </MudButton>
+                </MudStack>
+            </CellTemplate>
+
+        </TemplateColumn>
+
+    </Columns>
+
+    <PagerContent>
+        <MudDataGridPager T="EmpleadosViewModel" />
+    </PagerContent>
+
+</MudDataGrid>
+
+@code {
+    bool import = false;
+    bool export = false;
+    MudFileUpload<IBrowserFile> excelUpload;
+    private IEnumerable<EmpleadosViewModel> Elements = new List<EmpleadosViewModel>();
+    private string _searchString = string.Empty;
+    private bool _sortNameByLength;
+    private List<string> _events = new();
+
+    // SORT
+    private Func<EmpleadosViewModel, object> _sortBy => x =>
+    {
+        if (_sortNameByLength)
+            return x.NombreCompleto.Length;
+
+        return x.NombreCompleto;
+    };
+
+    // FILTER
+    private Func<EmpleadosViewModel, bool> _quickFilter => x =>
+    {
+        if (string.IsNullOrWhiteSpace(_searchString))
+            return true;
+
+        if (x.NombreCompleto.Contains(_searchString,
+            StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (x.Departamento.Contains(_searchString,
+            StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if ($"{x.EmpleadoID} {x.NombreCompleto} {x.Departamento}"
+            .Contains(_searchString,
+            StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return false;
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        Elements = await empleadosService.GetEmpleados();
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    // EVENTS
+
+    void RowClicked(DataGridRowClickEventArgs<EmpleadosViewModel> args)
+    {
+        _events.Insert(0, $"Event = RowClick, Index = {args.RowIndex}");
+    }
+
+    void RowRightClicked(DataGridRowClickEventArgs<EmpleadosViewModel> args)
+    {
+        _events.Insert(0, $"Event = RowRightClick, Index = {args.RowIndex}");
+    }
+
+    void SelectedItemsChanged(HashSet<EmpleadosViewModel> items)
+    {
+        _events.Insert(0, $"Event = SelectedItemsChanged");
+    }
+
+    // CREAR
+
+    private async Task CrearNuevoEmpleado()
+    {
+        var option = new DialogOptions
+        {
+            MaxWidth = MaxWidth.Large
+        };
+
+        var parametros = new DialogParameters<CreateEditEmpleados>
+        {
+            { x => x.Action, Emun.UIActionEnum.Insert },
+            { x => x.model, new EmpleadosViewModel() }
+        };
+
+        var dialog = await DialogService.ShowAsync<CreateEditEmpleados>("Nuevo empleado", parametros, option);
+
+        var result = await dialog.Result;
+
+        if (result is not null && !result.Canceled)
+        {
+            await LoadData();
+            Snackbar.Add("Empleado creado correctamente", Severity.Success);
+        }
+    }
+
+    // UPDATE
+
+    private async Task UpdateEmpleado(CellContext<EmpleadosViewModel> empleado)
+    {
+        var empleado_encontrado = await empleadosService.BuscarEmpleado(empleado.Item.EmpleadoID);
+
+        if (empleado_encontrado is null)
+        {
+            Snackbar.Add("No se encontró el empleado", Severity.Error);
+            return;
+        }
+
+        var option = new DialogOptions
+        {
+            MaxWidth = MaxWidth.Large
+        };
+
+        var parametros = new DialogParameters<CreateEditEmpleados>
+        {
+            { x => x.Action, Emun.UIActionEnum.Update },
+            { x => x.model, empleado_encontrado },
+            { x => x._date, empleado.Item.FechaNacimiento }
+        };
+
+        var dialog = await DialogService.ShowAsync<CreateEditEmpleados>("Actualizar empleado", parametros, option);
+        var result = await dialog.Result;
+        if (result is not null && !result.Canceled)
+        {
+            await LoadData();
+            Snackbar.Add("Empleado actualizado correctamente", Severity.Success);
+        }
+    }
+
+    // DELETE
+
+    private async Task DeleteEmpleado(CellContext<EmpleadosViewModel> empleado)
+    {
+        var empleado_encontrado = await empleadosService.BuscarEmpleado(empleado.Item.EmpleadoID);
+        if (empleado_encontrado is null)
+        {
+            Snackbar.Add("No se encontró el empleado", Severity.Error);
+            return;
+        }
+
+        var dialog = await DialogService.ShowAsync<AlertDialog>($"Eliminar empleado: {empleado.Item.NombreCompleto}");
+
+        var result = await dialog.Result;
+        if (result is not null && !result.Canceled)
+        {
+            var confirmado = (bool)(result.Data ?? false);
+            if (confirmado)
+            {
+                var elimino_empleado = await empleadosService.EliminarEmpleado(empleado_encontrado.EmpleadoID);
+                if (elimino_empleado)
+                {
+                    Snackbar.Add("Empleado eliminado correctamente", Severity.Success);
+
+                    await LoadData();
+                }
+                else
+                {
+                    Snackbar.Add("No se pudo eliminar el empleado", Severity.Error);
+                }
+            }
+        }
+    }
+
+
+    //Importar
+    public async Task UploadFile(IBrowserFile file)
+    {
+        if (file is null) return;
+
+        try
+        {
+            import = true;
+            using var stream = new MemoryStream();
+            // Aumentamos el límite de lectura a 10MB para prevenir errores con archivos grandes
+            await file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024).CopyToAsync(stream);
+            stream.Position = 0;
+
+            using var workbook = new XLWorkbook(stream);
+            var worksheet = workbook.Worksheets.First();
+            var rows = worksheet.RowsUsed().Skip(1);
+
+            List<EmpleadosViewModel> EMP = new List<EmpleadosViewModel>();
+            foreach (var row in rows)
+            {
+                EMP.Add(new EmpleadosViewModel
+                {
+                    NombreCompleto = row.Cell(1).Value.ToString(),
+                    Departamento = row.Cell(2).Value.ToString(),
+                    FechaNacimiento = DateTime.Parse(row.Cell(3).Value.ToString()),
+                    Edad = int.Parse(row.Cell(4).Value.ToString()),
+                    Telefono = row.Cell(5).Value.ToString()
+                });
+            }
+
+            var parametros = new DialogParameters<ImportarDialog>
+            {
+                { x => x.empleados, EMP },
+            };
+
+            var options = new DialogOptions() { MaxWidth = MaxWidth.ExtraLarge };
+
+            var dialog = await DialogService.ShowAsync<ImportarDialog>("Importación masiva", parametros, options);
+            var result = await dialog.Result;
+
+            if (result != null && !result.Canceled)
+            {
+                await LoadData();
+            }
+
+            if (excelUpload is not null)
+            {
+                await excelUpload.ClearAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error al procesar el Excel: {ex.Message}", Severity.Error);
+        }
+
+        import = false;
+    }
+
+    //Exportar
+    public async Task Exportar()
+    {
+        export = true;
+        var excelByte = await empleadosService.ExportExcel();
+        await JS.InvokeVoidAsync("downloadFileXML", "ListaEmpleados", excelByte);
+        export = false;
+    }
+}
+
+
+<!--
+
+Parte 1
+    Instrucciones intalar
+    Microsoft.EntityFrameworkCore
+    Microsoft.EntityFrameworkCoreSqlServer
+    Microsoft.EntityFrameworkCoreTools
+
+    Crear carpeta DataAccess
+
+    Crear modelo a usar en sql
+    Crear entidad AppDBContext
+
+    Agregar settings
+    Agregar modelo en Program.cs
+
+    //Agregamos esta linea
+    builder.Services.AddDbContext<AppDBContext>(options =>
+    {
+        options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+    });
+
+    Entrar a terminal y ejecutar este comando:
+    PM> Add-Migration Initialization -OutputDir DataAccess/Migrations
+     "Se genera la entidad de tabla"
+    PM> Update-Database
+
+        --Opcional si agregamos el fake data
+        PM> Add-Migration SeedData
+        PM> Update-Database
+
+Parte 2 (https://mudblazor.com/getting-started/installation#ready-for-more?)
+    Instalar MudBlazor
+    PM> dotnet add package MudBlazor
+
+    Agregar
+@using ClosedXML.Excel
+@using ClosedXML.Excel
+@using MudBlazor en _Imports.razor
+@using static MudBlazor.CategoryTypes
+@using static MudBlazor.CategoryTypes
+            Y agregar las referencias en App.razor
+               <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet" />
+               <link href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" rel="stylesheet" />
+
+               <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+
+    Agregar el mudblazor en program.cs
+        builder.Services.AddMudServices();
+
+    Agregar esto en MainLayout.razor
+@* Required *@
+        <MudThemeProvider IsDarkMode="true"/>
+@* <MudPopoverProvider @rendermode="InteractiveServer"/> *@
+
+@* Needed for dialogs *@
+@* <MudDialogProvider @rendermode="InteractiveServer" /> *@
+
+@* Needed for snackbars *@
+@* <MudSnackbarProvider @rendermode="InteractiveServer" /> *@
+
+    Agregar carpeta Services  - Agregar EmpleadosService.cs
+    Registrar lo en Program.cs
+        //Services
+        builder.Services.AddScoped<EmpleadosService>();
+
+    Agregamos una nueva carpeta ViewModels
+        y clonamos los modelos
+
+        --Opcional si instalamos mudblazor modificar el MainLayout.razor
+
+    Y Agregamos el datagrid en la vista
+
+
+Parte 3
+    Agregar servicio de crear nuevo empleaod y agregar boton
+    Agregar dialogo y crear una vista para editar y crear empleados.
+
+
+Parte 4
+    se integra modal de dialogo para eliminacion de empleados.
+
+Parte 5
+    Se integra ClosedXML para exportar datos. -> para exportar datos
+    Se integra EFCore.BulkExtensions -> Para altas masivas con core si no sale la funcion bulkinsert bajar version de nugget
+
+       public async Task<bool> ImportarEmpleados(List<EmpleadosViewModel> empleados){
+        public async Task<Byte[]> ExportExcel()
+-->

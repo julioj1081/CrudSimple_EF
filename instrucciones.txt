@@ -1,0 +1,89 @@
+﻿<!--
+
+Parte 1
+    Instrucciones intalar
+    Microsoft.EntityFrameworkCore
+    Microsoft.EntityFrameworkCoreSqlServer
+    Microsoft.EntityFrameworkCoreTools
+
+    Crear carpeta DataAccess
+
+    Crear modelo a usar en sql
+    Crear entidad AppDBContext
+
+    Agregar settings
+    Agregar modelo en Program.cs
+
+    //Agregamos esta linea
+    builder.Services.AddDbContext<AppDBContext>(options =>
+    {
+        options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+    });
+
+    Entrar a terminal y ejecutar este comando:
+    PM> Add-Migration Initialization -OutputDir DataAccess/Migrations
+     "Se genera la entidad de tabla"
+    PM> Update-Database
+
+        --Opcional si agregamos el fake data
+        PM> Add-Migration SeedData
+        PM> Update-Database
+
+Parte 2 (https://mudblazor.com/getting-started/installation#ready-for-more?)
+    Instalar MudBlazor
+    PM> dotnet add package MudBlazor
+
+    Agregar
+@using ClosedXML.Excel
+@using ClosedXML.Excel
+@using MudBlazor en _Imports.razor
+@using static MudBlazor.CategoryTypes
+@using static MudBlazor.CategoryTypes
+            Y agregar las referencias en App.razor
+               <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet" />
+               <link href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" rel="stylesheet" />
+
+               <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+
+    Agregar el mudblazor en program.cs
+        builder.Services.AddMudServices();
+
+    Agregar esto en MainLayout.razor
+@* Required *@
+        <MudThemeProvider IsDarkMode="true"/>
+@* <MudPopoverProvider @rendermode="InteractiveServer"/> *@
+
+@* Needed for dialogs *@
+@* <MudDialogProvider @rendermode="InteractiveServer" /> *@
+
+@* Needed for snackbars *@
+@* <MudSnackbarProvider @rendermode="InteractiveServer" /> *@
+
+    Agregar carpeta Services  - Agregar EmpleadosService.cs
+    Registrar lo en Program.cs
+        //Services
+        builder.Services.AddScoped<EmpleadosService>();
+
+    Agregamos una nueva carpeta ViewModels
+        y clonamos los modelos
+
+        --Opcional si instalamos mudblazor modificar el MainLayout.razor
+
+    Y Agregamos el datagrid en la vista
+
+
+Parte 3
+    Agregar servicio de crear nuevo empleaod y agregar boton
+    Agregar dialogo y crear una vista para editar y crear empleados.
+
+
+Parte 4
+    se integra modal de dialogo para eliminacion de empleados.
+
+Parte 5
+    Se integra ClosedXML para exportar datos. -> para exportar datos
+    Se integra EFCore.BulkExtensions -> Para altas masivas con core si no sale la funcion bulkinsert bajar version de nugget
+
+       public async Task<bool> ImportarEmpleados(List<EmpleadosViewModel> empleados){
+        public async Task<Byte[]> ExportExcel()
+-->

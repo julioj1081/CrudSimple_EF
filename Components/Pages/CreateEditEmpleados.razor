@@ -1,0 +1,105 @@
+﻿@using BlazorApp.Emun
+@using Services
+@using ViewModels;
+@using System.ComponentModel.DataAnnotations
+@inject EmpleadosService EmpleadosService
+@inject ISnackbar Snackbar
+
+
+<EditForm Model="@model" OnValidSubmit="OnValidSubmit">
+    <MudDialog>
+        <DialogContent>
+            <DataAnnotationsValidator/>
+            <MudGrid Class="mb-5">
+                <MudItem xs="9">
+                    <MudTextField Variant="Variant.Outlined" @bind-Value="model.NombreCompleto" For="@(() => model.NombreCompleto)" Label="Nombre completo"></MudTextField>
+                </MudItem>
+
+                 <MudItem xs="3">
+                    <MudTextField Variant="Variant.Outlined" @bind-Value="model.Edad" For="@(() => model.Edad)" Label="Edad"></MudTextField>
+                 </MudItem>
+
+                 <MudItem xs="3">
+                     <MudDatePicker Variant="Variant.Outlined" Label="Fecha de nacimiento" @bind-Date="_date" />
+                 </MudItem>
+
+                <MudItem xs="3">
+                    <MudTextField Variant="Variant.Outlined" @bind-Value="model.Departamento" For="@(() => model.Departamento)" Label="Departamento"></MudTextField>
+                </MudItem>
+
+                <MudItem xs="3">
+                    <MudTextField Variant="Variant.Outlined" @bind-Value="model.Telefono" For="@(() => model.Telefono)" Label="Telefono"></MudTextField>
+                </MudItem>
+            </MudGrid>
+        </DialogContent>
+
+        <DialogActions>
+            <MudButton OnClick="Cancel" Color="Color.Secondary"></MudButton>
+            <MudButton ButtonType="ButtonType.Submit" Color="Color.Primary">Guardar</MudButton>
+        </DialogActions>
+    </MudDialog>
+</EditForm>
+
+@code{
+    [Parameter]
+    public UIActionEnum Action { get; set; } = UIActionEnum.Insert;
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; }
+
+    [Parameter]
+    public DateTime? _date { get; set; } = DateTime.Now;
+
+    [Parameter]
+    public EmpleadosViewModel model { get; set; } = new EmpleadosViewModel();
+
+    private async Task OnValidSubmit(EditContext context)
+    {
+        if(_date is not null)
+        {
+            model.FechaNacimiento = _date.Value;
+        }
+
+        if(Action == UIActionEnum.Insert)
+        {
+            await CrearEmpleado();
+        }
+        else if (Action == UIActionEnum.Update)
+        {
+            await ModificarEmpleado();
+        }
+    }
+
+    public async Task CrearEmpleado()
+    {
+        var result = await EmpleadosService.CrearEmpleado(model);
+        if (result)
+        {
+            MudDialog.Close();
+        }
+        else
+        {
+            Snackbar.Add("Error", Severity.Error);
+            MudDialog.Close();
+        }
+    }
+
+    public async Task ModificarEmpleado()
+    {
+        var result = await EmpleadosService.ModificarEmpleado(model);
+        if (result)
+        {
+            MudDialog.Close();
+        }
+        else
+        {
+            Snackbar.Add("Error", Severity.Error);
+            MudDialog.Close();
+        }
+    }
+
+    private void Cancel()
+    {
+        MudDialog.Cancel();
+    }
+}
